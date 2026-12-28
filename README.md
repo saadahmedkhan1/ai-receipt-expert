@@ -1,68 +1,74 @@
 # AI Receipt Expert
 
-**Receipt OCR, AI-assisted data extraction and expense analytics**
+**Receipt processing, structured transaction extraction and reporting automation.**
 
-`n8n` · `Make.com` · `Google Vision OCR` · `OpenAI` · `Google Sheets` · `Looker Studio`
+[![Offline workflow checks](https://github.com/saadahmedkhan1/ai-receipt-expert/actions/workflows/offline-tests.yml/badge.svg?branch=portfolio%2Freceipt-validation-v2)](https://github.com/saadahmedkhan1/ai-receipt-expert/actions/workflows/offline-tests.yml)
 
-[Watch the demo](https://www.youtube.com/watch?v=MTVZdLvHRkE) · [Workflow files](#workflow-files) · [Setup](#setup) · [Validation & limitations](#validation-and-limitations)
+[Workflow export](n8n-workflow-blueprint.json) · [Test suite](tests/workflow.test.cjs) · [Verified CI run](https://github.com/saadahmedkhan1/ai-receipt-expert/actions/runs/52382100020)
 
-## Problem and solution
+## Problem and approach
 
-Receipts are unstructured documents; manually entering transaction details and categorising expenses is repetitive. This portfolio project demonstrates how an automation workflow can turn receipt images into structured records and a reporting dashboard. Two implementations are provided: n8n and Make.com.
+Manually transferring receipt data into a spreadsheet is slow and error-prone. The workflow accepts an image from Google Drive, extracts text using Google Vision OCR, uses an LLM to map the text to a transaction, validates the result, and records the transaction in Google Sheets. Looker Studio can use the sheet for reporting.
 
-## Workflow architecture
+## Architecture — validation v2
 
-~~~mermaid
-flowchart TD
-  A[Receipt image in Google Drive] --> B[Google Vision OCR]
-  B --> C[OpenAI structured extraction]
-  C --> D[JSON transaction record]
-  D --> E[Google Sheets]
-  E --> F[Looker Studio dashboard]
-~~~
+```mermaid
+flowchart LR
+    A[Drive file trigger] --> B[Download image]
+    B --> C[Validate and encode image]
+    C --> D[Google Vision OCR]
+    D --> E[Validate OCR]
+    E --> F[OpenAI structured extraction]
+    F --> G[Validate receipt]
+    G --> H[Upsert by receipt ID]
+    H --> I[Move processed image]
+    E -. missing or invalid .-> J[Stop for review]
+    G -. invalid .-> J
+```
 
-| Stage | Responsibility |
-| --- | --- |
-| Intake | Detect a new receipt image in a Google Drive folder |
-| OCR | Extract text through Google Vision API |
-| Parsing | Identify date, vendor, total amount and expense category with OpenAI |
-| Storage | Structure the extracted fields and append a transaction to Google Sheets |
-| Reporting | Visualise expenditure, category breakdowns and vendors in Looker Studio |
+| Stage | Design decision |
+|---|---|
+| File identity | The Drive file ID is used as the spreadsheet matching key; product names are not unique. |
+| Image intake | Supported MIME types and size bounds are checked before encoding. |
+| OCR | Empty, oversized or error responses stop execution. |
+| AI extraction | Missing fields must remain null; dates and totals are not invented. |
+| Validation | ISO date, numeric amount, currency format, vendor and category are checked; formula-like strings are neutralized. |
+| Archive | File moving follows successful spreadsheet writing, not failed validation. |
 
-## Dashboard example
+## Reproduce the offline tests
 
-![Existing Looker Studio expense dashboard](dashboard-screenshot.png)
+No n8n instance, API credentials or real receipt data are required. The tests execute the JavaScript embedded in the exported workflow using synthetic fixtures and mocked node context.
 
-The dashboard shows expenditure totals, category breakdowns and merchant analysis. This is a demonstration screenshot, not a live financial service.
+```bash
+node --test tests/workflow.test.cjs
+```
 
-## Workflow files
+The GitHub Actions workflow runs the same command on pushes and pull requests. The suite checks graph configuration, file identity, input handling, invalid dates and totals, unsafe spreadsheet prefixes, missing OCR, and multiple images.
 
-| Implementation | File | Deployment considerations |
-| --- | --- | --- |
-| n8n | [n8n-workflow-blueprint.json](n8n-workflow-blueprint.json) | Self-hosting or managed n8n; hosting and API usage may incur costs |
-| Make.com | [make-blueprint.json](make-blueprint.json) | Managed orchestration; execution and API usage depend on plan and consumption |
+### Synthetic example
 
-## Setup
+| Field | Example input | Expected output |
+|---|---|---|
+| Receipt ID | file_1 | file_1 |
+| Vendor | Synthetic Market | Synthetic Market |
+| Date | 2026-12-28 | 2026-12-28 |
+| Amount | 12.34 (string) | 12.34 (number) |
+| Currency | EUR | EUR |
+| Date missing | null | Validation stops; no archive |
 
-1. Choose one workflow implementation and import its JSON blueprint into n8n or Make.com respectively.
-2. Configure your own Google Drive, Google Vision, OpenAI and Google Sheets credentials/connections. Never commit credentials or tokens.
-3. Set the input folder and spreadsheet to your own test resources; confirm the fields and mappings match the workflow.
-4. Execute the workflow with a synthetic or redacted receipt and review the extracted values before enabling scheduled or automatic processing.
-5. Connect the resulting spreadsheet to Looker Studio to build a dashboard.
+## Optional integration setup
 
-## Validation and limitations
+1. Import the inactive n8n export into a test instance.
+2. Configure Google Drive, Google Vision (HTTP Query Auth with parameter name key), OpenAI, and Google Sheets credentials through n8n's credential manager. Never embed keys in public JSON.
+3. Set source and archive folders, sheet and the Receipt ID column. Use authorized synthetic receipts in test resources.
+4. Check successful and failed executions before considering activation.
 
-This is a portfolio automation, not a production accounting system. OCR and LLM extraction can misread dates, totals, currencies or vendors. API availability, quotas and costs also affect execution. Real receipts may contain sensitive information; use only authorised data and approved providers.
+## Evidence and limitations
 
-Suggested acceptance checks before deployment:
+The offline CI run is verified; live n8n, OCR/LLM behavior, spreadsheet writes and Drive moves have not been independently integration-tested for this revision. The risk of hallucinated but structurally valid extracted values remains; reconcile against original receipts for financial use. Matching by Drive ID is not a content-deduplication guarantee for separate uploads. The Make.com blueprint is a separate earlier implementation and has not been upgraded or covered by this test suite.
 
-- Compare date, vendor, amount and category against known test receipts.
-- Check behaviour with unreadable images, missing fields and API failures.
-- Check duplicate receipt handling and whether manual review is needed.
-- Confirm spreadsheet records match the dashboard totals.
+![Existing Looker Studio dashboard demonstration from the earlier workflow](dashboard-screenshot.png)
 
-These are recommended checks, not claims of completed test coverage.
+[Earlier workflow demo video](https://www.youtube.com/watch?v=MTVZdLvHRkE). The screenshot and video are historical demonstration evidence, not proof of this revision's live performance.
 
----
-
-Built by [Saad Umar Ahmed Khan](https://github.com/saadahmedkhan1). See [LICENSE](LICENSE).
+Built by [Saad Umar Ahmed Khan](https://github.com/saadahmedkhan1). [License](LICENSE).
