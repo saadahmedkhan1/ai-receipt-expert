@@ -1,5 +1,5 @@
 {
-  "name": "AI Receipt Expert – Make.com review blueprint",
+  "name": "AI Receipt Expert – Make.com validation review blueprint",
   "flow": [
     {
       "id": 15,
@@ -296,7 +296,7 @@
         "max_tokens": "2048",
         "temperature": "0.1",
         "n_completions": "1",
-        "response_format": "text"
+        "response_format": "json_object"
       },
       "metadata": {
         "designer": {
@@ -976,6 +976,18 @@
             "label": "System Fingerprint"
           }
         ]
+      },
+      "filter": {
+        "name": "Non-empty bounded OCR input",
+        "conditions": [
+          [
+            {
+              "a": "{{12.fullTextAnnotation.text}}",
+              "o": "text:pattern:ci",
+              "b": "^(?=[\\s\\S]*\\S)[\\s\\S]{1,40000}$"
+            }
+          ]
+        ]
       }
     },
     {
@@ -1026,7 +1038,8 @@
           "4": "{{17.Amount}}",
           "5": "{{17.Currency}}",
           "6": "{{17.Source}}",
-          "7": "{{17.Notes}}"
+          "7": "{{17.Notes}}",
+          "8": "{{15.id}}"
         },
         "sheetId": "YOUR_SHEET_NAME",
         "spreadsheetId": "YOUR_SPREADSHEET_ID",
@@ -1173,7 +1186,7 @@
               {
                 "name": "8",
                 "type": "text",
-                "label": "(I)"
+                "label": "Receipt ID (I)"
               },
               {
                 "name": "9",
@@ -1270,6 +1283,43 @@
             "label": "Values"
           }
         ]
+      },
+      "filter": {
+        "name": "Required receipt fields pass format checks",
+        "conditions": [
+          [
+            {
+              "a": "{{17.Date}}",
+              "o": "text:pattern:ci",
+              "b": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+            },
+            {
+              "a": "{{17.Amount}}",
+              "o": "text:pattern:ci",
+              "b": "^(0|[1-9]\\d{0,9})(\\.\\d{1,2})?$"
+            },
+            {
+              "a": "{{17.Currency}}",
+              "o": "text:pattern:ci",
+              "b": "^[A-Z]{3}$"
+            },
+            {
+              "a": "{{17.Vendor}}",
+              "o": "text:pattern:ci",
+              "b": "^(?!\\s*(null|undefined)\\s*$)(?=.*\\S).{1,160}$"
+            },
+            {
+              "a": "{{17.Category}}",
+              "o": "text:pattern:ci",
+              "b": "^(Groceries|Transport|Entertainment|Shopping|Services|Eating Out|Rent|Tax|Mobile Package|Installments|Education|Travel|Other)$"
+            },
+            {
+              "a": "{{15.id}}",
+              "o": "text:pattern:ci",
+              "b": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          ]
+        ]
       }
     },
     {
@@ -1361,7 +1411,7 @@
       "maxErrors": 3,
       "autoCommit": true,
       "autoCommitTriggerLast": true,
-      "sequential": false,
+      "sequential": true,
       "slots": null,
       "confidential": false,
       "dataloss": false,
