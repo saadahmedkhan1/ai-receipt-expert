@@ -30,3 +30,25 @@ const binary=async(items,buffers)=>new AsyncFunction('$input',byName('Code in Ja
 const image={binary:{data:{mimeType:'image/png'}}};
 test('multi-image conversion preserves item pairing',async()=>{const result=await binary([image,image],[Buffer.from('a'),Buffer.from('b')]);assert.equal(result.length,2);assert.equal(result[0].json.requests[0].image.content,'YQ==');assert.equal(result[1].json.requests[0].image.content,'Yg==');assert.deepEqual(result[1].pairedItem,{item:1})});
 test('binary missing, unsupported or empty/oversized rejected',async()=>{await assert.rejects(binary([{}],[]));await assert.rejects(binary([{binary:{data:{mimeType:'application/pdf'}}}],[Buffer.from('a')]));await assert.rejects(binary([image],[Buffer.alloc(0)]));await assert.rejects(binary([image],[Buffer.alloc(10*1024*1024+1)]))});
+// Simulated integration: actual Code-node functions, in-memory Drive/Sheets effects.
+// This does not execute the n8n engine or contact any provider.
+async function simulateReceipt(input,state){
+ await binary([image],[Buffer.from('synthetic image')]);
+ ocr(input.ocr);
+ const validated=raw(input.model,input.id);
+ if(input.sheetFailure)throw new Error('simulated sheet failure');
+ state.rows.set(validated.receiptId,validated.parsed);
+ state.archives.push(validated.receiptId);
+ return validated;
+}
+const mockReceipt=(id,changes={})=>({id,ocr:{responses:[{fullTextAnnotation:{text:'Synthetic Market / Total EUR 12.34'}}]},model:JSON.stringify(fixture),...changes});
+const newLedger=()=>({rows:new Map(),archives:[]});
+test('mock pipeline: separate files and repeated receipt upsert',async()=>{const s=newLedger();await simulateReceipt(mockReceipt('file_1'),s);await simulateReceipt(mockReceipt('file_2'),s);await simulateReceipt(mockReceipt('file_1'),s);assert.equal(s.rows.size,2);assert.equal(s.rows.get('file_1').Amount,12.34);assert.deepEqual(s.archives,['file_1','file_2','file_1'])});
+test('mock pipeline: bad OCR or model response prevents all writes',async()=>{const s=newLedger();await assert.rejects(simulateReceipt(mockReceipt('file_1',{ocr:{responses:[{error:{code:7}}]}}),s));await assert.rejects(simulateReceipt(mockReceipt('file_2',{model:'not JSON'}),s));assert.equal(s.rows.size,0);assert.deepEqual(s.archives,[])});
+test('mock pipeline: failed sheet write never archives',async()=>{const s=newLedger();await assert.rejects(simulateReceipt(mockReceipt('file_1',{sheetFailure:true}),s),/simulated sheet failure/);assert.equal(s.rows.size,0);assert.deepEqual(s.archives,[])});
+
+test('current n8n export has no high-confidence literal secret patterns',()=>{
+ const text=JSON.stringify(workflow);
+ assert.ok(!/(?:AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{15,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/.test(text),'Potential secret detected; inspect without printing it');
+ for(const n of workflow.nodes){assert.ok(!n.credentials);for(const section of ['headerParameters','queryParameters','bodyParameters'])for(const p of n.parameters?.[section]?.parameters||[]){if(/^(?:x-api-key|x-apikey|key|api[_-]?key|authorization|access[_-]?token|password|secret)$/i.test(p.name||''))assert.ok(!p.value || /^(?:YOUR_|REPLACE_|PLACEHOLDER)/i.test(p.value),'Unexpected credential parameter')}}
+});
