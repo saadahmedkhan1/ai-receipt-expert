@@ -1,5 +1,7 @@
 # AI Receipt Expert
 
+> **Tested v2 candidate available:** [Explore the updated workflow, architecture and automated tests](https://github.com/saadahmedkhan1/ai-receipt-expert/tree/portfolio/receipt-validation-v2). The [GitHub Actions offline checks](https://github.com/saadahmedkhan1/ai-receipt-expert/actions/workflows/offline-tests.yml) succeeded on the review branch; live integration remains unverified. This default branch retains the earlier workflow for reference.
+
 **Receipt OCR, AI-assisted data extraction and expense analytics**
 
 `n8n` · `Make.com` · `Google Vision OCR` · `OpenAI` · `Google Sheets` · `Looker Studio`
