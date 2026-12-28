@@ -66,3 +66,12 @@ test('Make review blueprint has placeholder resources, raw writes, and no saved 
  assert.equal(node(18).mapper.valueInputOption,'RAW');
  assert.ok(!/(?:AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{15,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/.test(JSON.stringify(make)),'Potential secret detected; inspect without printing it');
 });
+// Interview-friendly trace: the code runs against synthetic data only.
+test('synthetic demo: recover from write failure without duplicate ledger rows',async t=>{
+ const state=newLedger(); const input=mockReceipt('demo_receipt');
+ await assert.rejects(simulateReceipt({...input,sheetFailure:true},state),/simulated sheet failure/);
+ assert.equal(state.rows.size,0); assert.equal(state.archives.length,0);
+ const result=await simulateReceipt(input,state); await simulateReceipt(input,state);
+ assert.equal(state.rows.size,1); assert.equal(result.parsed.Amount,12.34);
+ t.diagnostic(JSON.stringify({fixture:'synthetic only',firstAttempt:'write rejected; no archive',retry:{id:result.receiptId,amount:result.parsed.Amount,currency:result.parsed.Currency},ledgerRows:state.rows.size,archiveAttempts:state.archives.length,externalCalls:0}));
+});
