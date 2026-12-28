@@ -3,7 +3,8 @@ on:
   push:
     branches: ["portfolio/receipt-validation-v2", "main"]
   pull_request:
-    branches: ["main"]
+    branches: ["portfolio/receipt-validation-v2", "main"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
