@@ -1,79 +1,68 @@
-# 🧾 AI Receipt Expert
+# AI Receipt Expert
 
-![n8n](https://img.shields.io/badge/Orchestration-n8n-FF6D5A?style=for-the-badge&logo=n8n)
-![Make.com](https://img.shields.io/badge/Orchestration-Make.com-6152B9?style=for-the-badge&logo=make)
-![OpenAI](https://img.shields.io/badge/Intelligence-GPT--4o-412991?style=for-the-badge&logo=openai)
-![Google Cloud](https://img.shields.io/badge/OCR-Google_Vision_API-4285F4?style=for-the-badge&logo=googlecloud)
+**Receipt OCR, AI-assisted data extraction and expense analytics**
 
-## 🚀 Project Overview
+`n8n` · `Make.com` · `Google Vision OCR` · `OpenAI` · `Google Sheets` · `Looker Studio`
 
-**AI Receipt Expert** is a fully autonomous financial agent that eliminates manual data entry.
+[Watch the demo](https://www.youtube.com/watch?v=MTVZdLvHRkE) · [Workflow files](#workflow-files) · [Setup](#setup) · [Validation & limitations](#validation-and-limitations)
 
-### 🎥 Watch the Demo
-[![Watch the Demo](https://img.youtube.com/vi/MTVZdLvHRkE/maxresdefault.jpg)](https://www.youtube.com/watch?v=MTVZdLvHRkE)
+## Problem and solution
 
-I have engineered this solution on **two platforms** so you can choose the architecture that fits your needs. Whether running on **n8n (Self-Hosted)** for zero cost or **Make.com** for ease of use, the logic remains the same: it ingests receipt images, extracts unstructured data via Google Vision, cleans it with GPT-4o, and visualizes trends on a live dashboard.
+Receipts are unstructured documents; manually entering transaction details and categorising expenses is repetitive. This portfolio project demonstrates how an automation workflow can turn receipt images into structured records and a reporting dashboard. Two implementations are provided: n8n and Make.com.
 
-**The Result:** A privacy-focused, infinitely scalable expense tracking system.
+## Workflow architecture
 
----
+~~~mermaid
+flowchart TD
+  A[Receipt image in Google Drive] --> B[Google Vision OCR]
+  B --> C[OpenAI structured extraction]
+  C --> D[JSON transaction record]
+  D --> E[Google Sheets]
+  E --> F[Looker Studio dashboard]
+~~~
 
-## ⚙️ How It Works (The Pipeline)
-1.  **Trigger:** Watches a specific **Google Drive** folder for new receipt images (24/7 monitoring).
-2.  **OCR Extraction:** Sends the raw image binary to **Google Vision API** to detect text.
-3.  **AI Parsing:** Passes the raw unstructured text to **OpenAI (GPT-4o)** with a custom system prompt to identify:
-    * 📅 Date (Standardized to YYYY-MM-DD)
-    * 🏪 Vendor Name
-    * 💵 Total Amount
-    * 🏷️ Expense Category (e.g., Travel, Software, Meals)
-4.  **Data Structuring:** Converts the AI response into a JSON Object.
-5.  **Storage:** Appends the clean data to **Google Sheets** (Database).
-6.  **Visualization:** Data is synced to **Google Looker Studio** for real-time analytics.
+| Stage | Responsibility |
+| --- | --- |
+| Intake | Detect a new receipt image in a Google Drive folder |
+| OCR | Extract text through Google Vision API |
+| Parsing | Identify date, vendor, total amount and expense category with OpenAI |
+| Storage | Structure the extracted fields and append a transaction to Google Sheets |
+| Reporting | Visualise expenditure, category breakdowns and vendors in Looker Studio |
 
----
+## Dashboard example
 
-## 🆚 Compare Versions: Which should you use?
+![Existing Looker Studio expense dashboard](dashboard-screenshot.png)
 
-| Feature | 🧡 n8n Version | 💜 Make.com Version |
-| :--- | :--- | :--- |
-| **Best For** | Power Users & Developers | Rapid Deployment |
-| **Cost** | **Free** (Self-Hosted) | **Paid** (Per Operation) |
-| **Complexity** | High (Requires JSON/JavaScript) | Medium (Visual Builder) |
-| **Scalability** | Unlimited Executions | Limited by Plan |
-| **File Included** | `n8n-workflow.json` | `make-blueprint.json` |
+The dashboard shows expenditure totals, category breakdowns and merchant analysis. This is a demonstration screenshot, not a live financial service.
 
----
+## Workflow files
 
-## 📊 Live Analytics Dashboard
-Both versions connect to **Google Looker Studio** to provide a real-time visualization of spending habits.
+| Implementation | File | Deployment considerations |
+| --- | --- | --- |
+| n8n | [n8n-workflow-blueprint.json](n8n-workflow-blueprint.json) | Self-hosting or managed n8n; hosting and API usage may incur costs |
+| Make.com | [make-blueprint.json](make-blueprint.json) | Managed orchestration; execution and API usage depend on plan and consumption |
 
-**Key Visualizations:**
-* **Total Financial Overview:** A live scorecard tracking total expenditure.
-* **Spending Habits:** Breakdown of expenses by **Category** (Groceries vs. Eating Out).
-* **Vendor Analysis:** A donut chart highlighting top merchants.
+## Setup
 
-![Looker Studio Dashboard](dashboard-screenshot.png)
+1. Choose one workflow implementation and import its JSON blueprint into n8n or Make.com respectively.
+2. Configure your own Google Drive, Google Vision, OpenAI and Google Sheets credentials/connections. Never commit credentials or tokens.
+3. Set the input folder and spreadsheet to your own test resources; confirm the fields and mappings match the workflow.
+4. Execute the workflow with a synthetic or redacted receipt and review the extracted values before enabling scheduled or automatic processing.
+5. Connect the resulting spreadsheet to Looker Studio to build a dashboard.
 
----
+## Validation and limitations
 
-## 📥 Setup Guide
+This is a portfolio automation, not a production accounting system. OCR and LLM extraction can misread dates, totals, currencies or vendors. API availability, quotas and costs also affect execution. Real receipts may contain sensitive information; use only authorised data and approved providers.
 
-### Option A: Using n8n (Recommended for Scale)
-1.  **Download:** Get `n8n-workflow.json` from this repo.
-2.  **Import:** Open n8n > Workflows > Import Workflow.
-3.  **Credentials:** Add your Google Cloud Service Account & OpenAI API Key.
-4.  **Run:** Activate the workflow.
+Suggested acceptance checks before deployment:
 
-### Option B: Using Make.com (Recommended for Speed)
-1.  **Download:** Get `make-blueprint.json` from this repo.
-2.  **Import:** Create a new Scenario > Click "More" (...) > **Import Blueprint**.
-3.  **Connections:** Re-authorize your Google Drive and OpenAI modules.
-4.  **Run:** Turn the scenario "ON".
+- Compare date, vendor, amount and category against known test receipts.
+- Check behaviour with unreadable images, missing fields and API failures.
+- Check duplicate receipt handling and whether manual review is needed.
+- Confirm spreadsheet records match the dashboard totals.
+
+These are recommended checks, not claims of completed test coverage.
 
 ---
 
-## 📬 Contact
-**Saad U Ahmed Khan**
-*Expert in AI Automation, API Integration, and Financial Operations.*
-
-[[https://shorturl.at/ourBN]]
+Built by [Saad Umar Ahmed Khan](https://github.com/saadahmedkhan1). See [LICENSE](LICENSE).
