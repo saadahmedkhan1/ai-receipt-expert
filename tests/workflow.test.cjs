@@ -75,3 +75,26 @@ test('synthetic demo: recover from write failure without duplicate ledger rows',
  assert.equal(state.rows.size,1); assert.equal(result.parsed.Amount,12.34);
  t.diagnostic(JSON.stringify({fixture:'synthetic only',firstAttempt:'write rejected; no archive',retry:{id:result.receiptId,amount:result.parsed.Amount,currency:result.parsed.Currency},ledgerRows:state.rows.size,archiveAttempts:state.archives.length,externalCalls:0}));
 });
+// Evaluate the actual exported Make filter regexes against synthetic bundles.
+// This models AND/OR and text pattern matching only, not the Make execution engine.
+const makeReview=JSON.parse(fs.readFileSync(path.join(__dirname,'..','make-blueprint.json'),'utf8'));
+const makeNode=id=>makeReview.flow.find(n=>n.id===id);
+const matchesMakeFilter=(filter,bundle)=>filter.conditions.some(group=>group.every(condition=>{
+ assert.equal(condition.o,'text:pattern:ci');
+ assert.ok(Object.hasOwn(bundle,condition.a),'Missing synthetic mapping '+condition.a);
+ return new RegExp(condition.b,'i').test(String(bundle[condition.a]??''));
+}));
+const makeFixture={'{{17.Date}}':'2026-12-28','{{17.Amount}}':'12.34','{{17.Currency}}':'EUR','{{17.Vendor}}':'Synthetic Market','{{17.Category}}':'Groceries','{{15.id}}':'demo_receipt_1'};
+test('Make filter guards extraction and sheet write with mapped data',()=>{
+ const ai=makeNode(16),sheet=makeNode(18);
+ assert.equal(ai.mapper.response_format,'json_object');
+ assert.equal(sheet.mapper.values['8'],'{{15.id}}');
+ assert.equal(sheet.mapper.valueInputOption,'RAW');
+ assert.equal(makeReview.metadata.scenario.sequential,true);
+ assert.deepEqual(makeReview.flow.map(n=>n.id),[15,11,12,16,17,18,19]);
+ assert.equal(makeNode(19).mapper.file,'{{11.id}}');
+ assert.ok(matchesMakeFilter(ai.filter,{'{{12.fullTextAnnotation.text}}':'Synthetic receipt total 12.34 EUR'}));
+ for(const val of [null,'','   ','x'.repeat(40001)])assert.equal(matchesMakeFilter(ai.filter,{'{{12.fullTextAnnotation.text}}':val}),false);
+ assert.ok(matchesMakeFilter(sheet.filter,makeFixture));
+ for(const [field,values] of Object.entries({'{{17.Date}}':[null,'2026-13-01','28/12/2026'],'{{17.Amount}}':[null,'-1','1,99','1.234','1e9'],'{{17.Currency}}':[null,'EU','123'],'{{17.Vendor}}':[null,'','  ','null'],'{{17.Category}}':[null,'Unknown'],'{{15.id}}':[null,'','../bad']})){for(const value of values)assert.equal(matchesMakeFilter(sheet.filter,{...makeFixture,[field]:value}),false,field+' was not rejected')};
+});
