@@ -4,7 +4,7 @@
 
 [![Offline workflow checks](https://github.com/saadahmedkhan1/ai-receipt-expert/actions/workflows/offline-tests.yml/badge.svg?branch=portfolio%2Freceipt-validation-v2)](https://github.com/saadahmedkhan1/ai-receipt-expert/actions/workflows/offline-tests.yml)
 
-[Workflow export](n8n-workflow-blueprint.json) · [Test suite](tests/workflow.test.cjs) · [Verified CI run](https://github.com/saadahmedkhan1/ai-receipt-expert/actions/runs/52382100020)
+[Workflow export](n8n-workflow-blueprint.json) · [Test suite](tests/workflow.test.cjs) · [Verified CI run](https://github.com/saadahmedkhan1/ai-receipt-expert/actions/runs/52384379255)
 
 ## Problem and approach
 
@@ -43,7 +43,7 @@ No n8n instance, API credentials or real receipt data are required. The tests ex
 node --test tests/workflow.test.cjs
 ```
 
-The GitHub Actions workflow runs the same command on pushes and pull requests. The suite checks graph configuration, file identity, input handling, invalid dates and totals, unsafe spreadsheet prefixes, missing OCR, and multiple images.
+The GitHub Actions workflow runs the same command on pushes and pull requests. The suite checks graph configuration, file identity, input handling, invalid dates and totals, unsafe spreadsheet prefixes, missing OCR, and multiple images. Additional simulations chain the real Code-node functions with mock OCR/model responses and an in-memory ledger: retry upsert, distinct receipts, failed validation and failed sheet writes. A limited high-confidence literal secret-pattern guard scans the n8n export; it is not a full security audit.
 
 ### Synthetic example
 
@@ -65,7 +65,11 @@ The GitHub Actions workflow runs the same command on pushes and pull requests. T
 
 ## Evidence and limitations
 
-The offline CI run is verified; live n8n, OCR/LLM behavior, spreadsheet writes and Drive moves have not been independently integration-tested for this revision. The risk of hallucinated but structurally valid extracted values remains; reconcile against original receipts for financial use. Matching by Drive ID is not a content-deduplication guarantee for separate uploads. The Make.com blueprint is a separate earlier implementation and has not been upgraded or covered by this test suite.
+The offline CI run is verified; live n8n, OCR/LLM behavior, spreadsheet writes and Drive moves have not been independently integration-tested for this revision. The risk of hallucinated but structurally valid extracted values remains; reconcile against original receipts for financial use. Matching by Drive ID is not a content-deduplication guarantee for separate uploads. The separate Make.com blueprint has received a static review upgrade, not a live execution test.
+
+## Alternative Make.com implementation (review only)
+
+[Make review blueprint](make-blueprint.json) retains the original seven-module flow. Saved connection bindings and resource selections were removed or replaced with placeholders; the prompt now prohibits inventing receipt data, and Sheets uses RAW writes to avoid interpreting spreadsheet formulas. Reconfigure connections, folders, destination sheet and JSON data structure after import. RAW dates may require spreadsheet formatting. This alternative still appends rows; it does not provide the n8n version’s ID-based upsert or deterministic validation gates. Do not activate it until import, validation, duplicate handling, and failure behavior are checked.
 
 ![Existing Looker Studio dashboard demonstration from the earlier workflow](dashboard-screenshot.png)
 
