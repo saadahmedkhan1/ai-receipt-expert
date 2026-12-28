@@ -52,3 +52,17 @@ test('current n8n export has no high-confidence literal secret patterns',()=>{
  assert.ok(!/(?:AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{15,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/.test(text),'Potential secret detected; inspect without printing it');
  for(const n of workflow.nodes){assert.ok(!n.credentials);for(const section of ['headerParameters','queryParameters','bodyParameters'])for(const p of n.parameters?.[section]?.parameters||[]){if(/^(?:x-api-key|x-apikey|key|api[_-]?key|authorization|access[_-]?token|password|secret)$/i.test(p.name||''))assert.ok(!p.value || /^(?:YOUR_|REPLACE_|PLACEHOLDER)/i.test(p.value),'Unexpected credential parameter')}}
 });
+// Make blueprint configuration only; not a Make.com import/runtime test.
+test('Make review blueprint has placeholder resources, raw writes, and no saved connection bindings',()=>{
+ const make=JSON.parse(fs.readFileSync(path.join(__dirname,'..','make-blueprint.json'),'utf8'));
+ assert.deepEqual(make.flow.map(n=>n.id),[15,11,12,16,17,18,19]);
+ assert.ok(make.flow.every(n=>!Object.hasOwn(n.parameters||{},'__IMTCONN__')));
+ const node=id=>make.flow.find(n=>n.id===id);
+ assert.equal(node(15).parameters.folderId,'YOUR_INPUT_FOLDER_ID');
+ assert.equal(node(19).mapper.folderId,'YOUR_ARCHIVE_FOLDER_ID');
+ assert.equal(node(18).mapper.spreadsheetId,'YOUR_SPREADSHEET_ID');
+ assert.equal(node(18).mapper.sheetId,'YOUR_SHEET_NAME');
+ assert.equal(node(17).parameters.type,'YOUR_JSON_DATA_STRUCTURE');
+ assert.equal(node(18).mapper.valueInputOption,'RAW');
+ assert.ok(!/(?:AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{15,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/.test(JSON.stringify(make)),'Potential secret detected; inspect without printing it');
+});
